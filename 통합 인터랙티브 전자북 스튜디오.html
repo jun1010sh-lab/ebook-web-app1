@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>통합 인터랙티브 전자북 스튜디오 | Unified Book Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nanum+Myeongjo:wght@400;700;800&family=Noto+Sans+KR:wght@300;400;500;600;700&family=Noto+Serif+KR:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            desk: '#EAE6DF',
+            paper: '#FAF7F2',
+            ink: '#1E1C1A',
+            slateAccent: '#5C6B73',
+            terracotta: '#C25E1A',
+            terracottaSoft: '#F6EAE2',
+            lineSoft: '#DDD7CC',
+          },
+          fontFamily: {
+            sans: ['"Noto Sans KR"', '-apple-system', 'sans-serif'],
+            serif: ['"Nanum Myeongjo"', '"Noto Serif KR"', 'Georgia', 'serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #EAE6DF;
+      color: #1E1C1A;
+      font-family: 'Noto Sans KR', -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CFC8BC; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #C25E1A; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: #DDD7CC;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #C25E1A;
+      cursor: pointer;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    }
+
+    /* 판형 비율 클래스 */
+    .book-sheet {
+      background: #FFFFFF;
+      box-shadow: 0 18px 42px -12px rgba(25, 24, 22, 0.2), 0 0 0 1px rgba(25, 24, 22, 0.06);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: width 0.2s ease, height 0.2s ease;
+    }
+    .size-a5 { width: 420px; height: 596px; }       /* 148 × 210 mm */
+    .size-shinkuk { width: 404px; height: 583px; }  /* 142 × 205 mm */
+
+    /* 인라인 직접 편집 포커스 */
+    [contenteditable="true"]:focus {
+      outline: 1.5px dashed #C25E1A;
+      border-radius: 3px;
+      background-color: rgba(246, 234, 226, 0.45);
+    }
+
+    /* 이미지 필터 */
+    .filter-monochrome { filter: grayscale(100%) contrast(125%); }
+    .filter-blueprint { filter: invert(1) hue-rotate(185deg) contrast(145%) brightness(92%); background: #0d2847 !important; }
+
+    /* 스케치 모눈 배경 */
+    .drafting-grid {
+      background-image:
+        linear-gradient(to right, rgba(0,0,0,0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0,0,0,0.04) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    /* 인쇄 / PDF 다중 페이지 출력 */
+    @media print {
+      @page { size: 148mm 210mm; margin: 0; }
+      body * { visibility: hidden; }
+      #printExportArea, #printExportArea * { visibility: visible; }
+      #printExportArea {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 148mm;
+        margin: 0;
+        padding: 0;
+      }
+      .print-page-unit {
+        width: 148mm;
+        height: 210mm;
+        page-break-after: always;
+        break-after: page;
+        overflow: hidden;
+        box-sizing: border-box;
+        background: #FFFFFF;
+        position: relative;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+    #printExportArea { display: none; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+  <!-- TOP HEADER -->
+  <header class="h-12 shrink-0 bg-[#181716] text-[#F2EFE9] border-b border-[#2B2926] px-3 lg:px-4 flex items-center justify-between gap-2 z-30">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button onclick="toggleLeftPanel()" class="p-1.5 rounded hover:bg-[#2B2926] text-stone-300 text-xs flex items-center gap-1" title="목차 패널 열기/닫기">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </button>
+      <div class="w-6 h-6 rounded bg-terracotta text-white flex items-center justify-center font-bold text-[10px] shrink-0">EB</div>
+      <span class="text-xs font-semibold truncate hidden sm:inline">통합 인터랙티브 전자북 스튜디오</span>
+      <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#2B2926] text-terracotta shrink-0">UNIFIED V3</span>
+    </div>
+
+    <!-- 페이지 네비게이션 및 액션 -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <div class="flex items-center bg-[#262421] rounded border border-[#383530] text-[11px] font-mono">
+        <button onclick="prevPage()" id="btnPrev" class="px-2 py-1 hover:bg-[#383530] disabled:opacity-30">이전</button>
+        <span id="pageIndicator" class="px-2 text-white border-x border-[#383530]">COVER</span>
+        <button onclick="nextPage()" id="btnNext" class="px-2 py-1 hover:bg-[#383530] disabled:opacity-30">다음</button>
+      </div>
+
+      <button onclick="addPage()" class="px-2.5 py-1 bg-terracotta hover:opacity-90 text-white rounded text-[11px] font-medium">+ 페이지</button>
+      <button onclick="duplicatePage()" class="px-2 py-1 bg-[#262421] hover:bg-[#383530] border border-[#383530] rounded text-[11px]">복제</button>
+      <button onclick="deletePage()" id="btnDelete" class="px-2 py-1 bg-[#262421] hover:bg-red-950 text-red-400 border border-[#383530] rounded text-[11px]">삭제</button>
+
+      <div class="h-4 w-px bg-[#383530] mx-0.5 hidden md:block"></div>
+
+      <button onclick="openTOCModal()" class="hidden md:inline-block px-2 py-1 bg-[#262421] hover:bg-[#383530] border border-[#383530] rounded text-[11px]">목차 개요</button>
+      <button onclick="exportJSON()" class="hidden sm:inline-block px-2 py-1 bg-[#262421] hover:bg-[#383530] border border-[#383530] rounded text-[11px]">JSON 저장</button>
+      <label class="hidden sm:inline-block px-2 py-1 bg-[#262421] hover:bg-[#383530] border border-[#383530] rounded text-[11px] cursor-pointer">
+        불러오기
+        <input type="file" accept="application/json" onchange="importJSON(event)" class="hidden" />
+      </label>
+      <button onclick="printAllPages()" class="px-3 py-1 bg-white text-ink hover:bg-paper rounded text-[11px] font-semibold">인쇄 / PDF</button>
+    </div>
+  </header>
+
+  <!-- MAIN 3-PANE WORKSPACE -->
+  <div class="flex-1 flex overflow-hidden relative">
+
+    <!-- LEFT: 접이식 목차 & 진척도 패널 -->
+    <aside id="leftPanel" class="w-60 shrink-0 bg-white border-r border-lineSoft flex flex-col overflow-hidden transition-all duration-200 z-20">
+      <div class="p-3 border-b border-lineSoft bg-paper/70">
+        <div class="flex items-center justify-between text-[11px] mb-1">
+          <span class="font-semibold text-ink">목차 및 진척도</span>
+          <span class="text-terracotta font-semibold font-mono" id="progressLabel">0 / 0 완료</span>
+        </div>
+        <div class="w-full h-1.5 bg-lineSoft rounded-full overflow-hidden">
+          <div id="progressBar" class="h-full bg-terracotta transition-all duration-300" style="width: 0%;"></div>
+        </div>
+        <div class="flex items-center justify-between mt-2 text-[10px] text-slateAccent font-mono">
+          <span id="autoSaveLabel">Auto-saved</span>
+          <button onclick="resetAllData()" class="hover:text-terracotta underline">초기화</button>
+        </div>
+      </div>
+      <nav id="tocList" class="flex-1 overflow-y-auto p-2 space-y-1"></nav>
+    </aside>
+
+    <!-- CENTER: 라이브 북 시트 프리뷰 + 줌 툴바 -->
+    <main class="flex-1 bg-desk flex flex-col overflow-hidden relative min-w-0">
+      <!-- 상단 툴바 -->
+      <div class="h-10 shrink-0 bg-[#F4F1EC] border-b border-lineSoft px-4 flex items-center justify-between gap-2 z-10">
+        <div class="flex items-center gap-1 bg-white p-0.5 rounded border border-lineSoft">
+          <button onclick="setSheetView('page')" data-sview="page" class="sview-btn text-[11px] px-2.5 py-0.5 rounded font-medium bg-ink text-white">페이지 시트</button>
+          <button onclick="setSheetView('checklist')" data-sview="checklist" class="sview-btn text-[11px] px-2.5 py-0.5 rounded font-medium text-slateAccent hover:text-ink">체크리스트</button>
+        </div>
+
+        <div class="flex items-center gap-3 text-[11px]">
+          <span class="text-slateAccent hidden md:inline">
+            본문 <strong id="headerCharCount" class="text-ink font-mono">0</strong>자
+          </span>
+          <select id="globalBookSize" onchange="changeBookSize(this.value)" class="bg-white border border-lineSoft rounded px-1.5 py-0.5 text-[11px] focus:outline-none">
+            <option value="size-a5">A5 (148×210mm)</option>
+            <option value="size-shinkuk">신국판 (142×205mm)</option>
+          </select>
+          <div class="flex items-center gap-1 bg-white border border-lineSoft rounded px-1 py-0.5 font-mono">
+            <button onclick="applyZoom(currentZoom - 0.1)" class="px-1 hover:bg-paper rounded">-</button>
+            <span id="zoomLabel" class="min-w-[36px] text-center text-[10px]">100%</span>
+            <button onclick="applyZoom(currentZoom + 0.1)" class="px-1 hover:bg-paper rounded">+</button>
+            <button onclick="applyZoom(1.0)" class="px-1 hover:bg-paper rounded text-[10px]" title="100%">↺</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 시트 스테이지 -->
+      <div class="flex-1 overflow-auto p-6 flex items-center justify-center">
+        <div id="bookStage" style="transform-origin: center center; transition: transform 0.15s ease;">
+          <article id="liveSheet" class="book-sheet size-a5"></article>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT: 통합 에디터 컨트롤러 (원고·서식 / 비주얼·스케치 / 문체·프롬프트) -->
+    <aside class="w-80 xl:w-[370px] shrink-0 bg-white border-l border-lineSoft flex flex-col overflow-hidden z-20">
+      <div class="flex border-b border-lineSoft bg-paper/70 text-[11px] font-semibold">
+        <button onclick="switchRightTab('text')" id="rtab-text" class="flex-1 py-2.5 border-b-2 border-ink text-ink bg-white">원고 · 서식</button>
+        <button onclick="switchRightTab('visual')" id="rtab-visual" class="flex-1 py-2.5 border-b-2 border-transparent text-slateAccent hover:text-ink">도식 · 스케치</button>
+        <button onclick="switchRightTab('prompt')" id="rtab-prompt" class="flex-1 py-2.5 border-b-2 border-transparent text-slateAccent hover:text-ink">문체 · 프롬프트</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+
+        <!-- TAB 1: 원고 · 서식 -->
+        <div id="rpanel-text" class="space-y-3">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">페이지 상태</label>
+              <select id="inpStatus" onchange="updateField('status', this.value)" class="w-full px-2 py-1.5 border border-lineSoft rounded bg-paper/50 text-[11px]">
+                <option value="draft">대기 (Draft)</option>
+                <option value="outline">뼈대 (Outline)</option>
+                <option value="done">완료 (Done)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">서체 페어링</label>
+              <select id="inpFont" onchange="updateField('font', this.value)" class="w-full px-2 py-1.5 border border-lineSoft rounded bg-paper/50 text-[11px]">
+                <option value="serif">출판 명조 (나눔/노토)</option>
+                <option value="sans">모던 고딕 (Noto Sans)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 표지 전용 필드 -->
+          <div id="coverEditorFields" class="space-y-3 hidden">
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">표지 상단 리드문</label>
+              <input id="inpCoverLead" oninput="updateField('coverLead', this.value)" class="w-full px-2.5 py-1.5 border border-lineSoft rounded bg-paper/40" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">표지 상단 요약문</label>
+              <textarea id="inpCoverDesc" rows="3" oninput="updateField('coverDesc', this.value)" class="w-full px-2.5 py-1.5 border border-lineSoft rounded bg-paper/40"></textarea>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">메인 서명 (제목)</label>
+              <textarea id="inpCoverTitle" rows="2" oninput="updateField('title', this.value)" class="w-full px-2.5 py-1.5 border border-lineSoft rounded bg-paper/40 font-serif"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold mb-1">저자 / 에디터</label>
+                <input id="inpCoverAuthor" oninput="updateField('author', this.value)" class="w-full px-2.5 py-1.5 border border-lineSoft rounded bg-paper/40" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold mb-1">포인트 컬러</label>
+                <input type="color" id="inpCoverColor" oninput="updateField('accentColor', this.value)" class="w-full h-8 p-0.5 border border-lineSoft rounded bg-white cursor-pointer" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 본문 전용 필드 -->
+          <div id="bodyEditorFields" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold mb-1">그룹(파트)</label>
+                <input id="inpGroup" oninput="updateField('group', this.value)" class="w-full px-2 py-1.5 border border-lineSoft rounded bg-paper/40 text-[11px]" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold mb-1">카테고리 / 존 태그</label>
+                <input id="inpCategory" oninput="updateField('category', this.value)" class="w-full px-2 py-1.5 border border-lineSoft rounded bg-paper/40 text-[11px]" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">핵심 헤드라인 (제목)</label>
+              <textarea id="inpTitle" rows="2" oninput="updateField('title', this.value)" class="w-full px-2.5 py-1.5 border border-lineSoft rounded bg-paper/40 font-serif leading-snug"></textarea>
+            </div>
+
+            <!-- 스펙 메타데이터 (선택 표시) -->
+            <div class="p-2.5 rounded border border-lineSoft bg-paper/50 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold">스펙 메타데이터 박스</span>
+                <label class="flex items-center gap-1 text-[10px] text-slateAccent cursor-pointer">
+                  <input type="checkbox" id="inpShowSpecs" onchange="updateField('showSpecs', this.checked)" class="accent-terracotta" />
+                  표시
+                </label>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+                <input id="inpSpec1" oninput="updateField('spec1', this.value)" placeholder="예: 48.5㎡ (14.7py)" class="px-2 py-1 border border-lineSoft rounded bg-white font-mono" />
+                <input id="inpSpec2" oninput="updateField('spec2', this.value)" placeholder="예: CH 3,400mm" class="px-2 py-1 border border-lineSoft rounded bg-white font-mono" />
+                <input id="inpSpec3" oninput="updateField('spec3', this.value)" placeholder="주요 마감재 / 키워드" class="col-span-2 px-2 py-1 border border-lineSoft rounded bg-white" />
+                <input id="inpSpec4" oninput="updateField('spec4', this.value)" placeholder="조명 / 핵심 조건" class="col-span-2 px-2 py-1 border border-lineSoft rounded bg-white" />
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between mb-1">
+                <label class="text-[11px] font-semibold">본문 원고</label>
+                <span class="text-[10px] text-slateAccent">시트 클릭 직접 수정 가능</span>
+              </div>
+              <textarea id="inpBody" rows="5" oninput="updateField('body', this.value)" class="w-full px-2.5 py-2 border border-lineSoft rounded bg-paper/40 font-serif leading-relaxed"></textarea>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block text-[11px] font-semibold">디자이너 노트 박스</label>
+              <input id="inpActionLabel" oninput="updateField('actionLabel', this.value)" placeholder="라벨 (기본: 디자이너 노트)" class="w-full px-2.5 py-1 border border-lineSoft rounded bg-white text-[11px] font-semibold text-terracotta" />
+              <textarea id="inpAction" rows="2" oninput="updateField('action', this.value)" class="w-full px-2.5 py-1.5 border border-lineSoft rounded bg-paper/40 text-[11px]"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">챕터 작업 메모 (비인쇄)</label>
+              <textarea id="inpMemo" rows="2" oninput="updateField('memo', this.value)" placeholder="수정할 아이디어나 출처 슬라이드를 메모하세요." class="w-full px-2.5 py-1.5 border border-lineSoft rounded bg-white text-[11px]"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: 도식 · 스케치 · 이미지 -->
+        <div id="rpanel-visual" class="space-y-3 hidden">
+          <div class="grid grid-cols-4 bg-paper p-1 rounded border border-lineSoft text-[10px] font-semibold">
+            <button onclick="setVisualMode('preset')" data-vmode="preset" class="vmode-btn py-1 rounded bg-white text-ink shadow-sm">SVG 도식</button>
+            <button onclick="setVisualMode('sketch')" data-vmode="sketch" class="vmode-btn py-1 rounded text-slateAccent">스케치</button>
+            <button onclick="setVisualMode('image')" data-vmode="image" class="vmode-btn py-1 rounded text-slateAccent">이미지</button>
+            <button onclick="setVisualMode('empty')" data-vmode="empty" class="vmode-btn py-1 rounded text-slateAccent">여백</button>
+          </div>
+
+          <!-- 프리셋 컨트롤 -->
+          <div id="vbox-preset" class="space-y-2.5">
+            <label class="block text-[11px] font-semibold">도식 템플릿</label>
+            <select id="inpDiagramType" onchange="updateField('diagramType', this.value); renderDiagramNodeInputs();" class="w-full px-2.5 py-1.5 border border-lineSoft rounded bg-paper/40 text-[11px]">
+              <option value="step3">3단계 프로세스 (흐름도)</option>
+              <option value="matrix2x2">2×2 매트릭스</option>
+              <option value="pyramid3">3계층 피라미드</option>
+              <option value="zoning">공간 조닝 버블도</option>
+              <option value="materials">4-Grid 머티리얼 칩 보드</option>
+            </select>
+            <div id="diagramNodeInputs" class="space-y-1.5 p-2.5 rounded border border-lineSoft bg-paper/50"></div>
+          </div>
+
+          <!-- 라이브 스케치 컨트롤 -->
+          <div id="vbox-sketch" class="space-y-2 hidden">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold">즉석 다이어그램 스케치</span>
+              <button onclick="clearSketch()" class="text-[10px] text-red-600 hover:underline">지우기</button>
+            </div>
+            <div class="flex items-center gap-2 p-1.5 bg-paper rounded border border-lineSoft">
+              <button onclick="setPenTool('pen')" id="btnToolPen" class="px-2 py-0.5 rounded bg-ink text-white text-[10px]">펜</button>
+              <button onclick="setPenTool('eraser')" id="btnToolEraser" class="px-2 py-0.5 rounded text-slateAccent text-[10px]">지우개</button>
+              <div class="flex gap-1 ml-1">
+                <button onclick="setPenColor('#1E1C1A')" class="w-4 h-4 rounded-full bg-[#1E1C1A] border border-white shadow-sm"></button>
+                <button onclick="setPenColor('#C25E1A')" class="w-4 h-4 rounded-full bg-[#C25E1A] border border-white shadow-sm"></button>
+                <button onclick="setPenColor('#1D4ED8')" class="w-4 h-4 rounded-full bg-[#1D4ED8] border border-white shadow-sm"></button>
+              </div>
+              <input type="range" id="penWidth" min="1" max="8" value="2" class="w-16 ml-auto" />
+            </div>
+            <div class="border border-lineSoft rounded bg-white drafting-grid overflow-hidden flex justify-center">
+              <canvas id="sketchCanvas" width="320" height="160" class="w-full h-[160px] cursor-crosshair"></canvas>
+            </div>
+          </div>
+
+          <!-- 이미지 업로드 컨트롤 -->
+          <div id="vbox-image" class="space-y-2.5 hidden">
+            <div id="dropZone" class="border-2 border-dashed border-lineSoft hover:border-terracotta rounded p-4 text-center bg-paper/40 cursor-pointer">
+              <p class="text-[11px] font-medium">이미지 클릭/드래그 업로드</p>
+              <p class="text-[10px] text-slateAccent mt-0.5">화면 어디서나 Ctrl+V 붙여넣기 지원</p>
+              <input type="file" id="inpImageFile" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
+            </div>
+            <div class="grid grid-cols-3 gap-1 text-[10px]">
+              <button onclick="updateField('imageFilter', 'normal')" class="py-1 border border-lineSoft rounded bg-white hover:bg-paper">원본</button>
+              <button onclick="updateField('imageFilter', 'monochrome')" class="py-1 border border-lineSoft rounded bg-white hover:bg-paper">흑백 B&W</button>
+              <button onclick="updateField('imageFilter', 'blueprint')" class="py-1 border border-lineSoft rounded bg-white hover:bg-paper">블루프린트</button>
+            </div>
+            <div class="flex items-center gap-2 text-[10px]">
+              <span class="text-slateAccent shrink-0">배율</span>
+              <input type="range" id="inpImageScale" min="50" max="150" value="100" oninput="updateField('imageScale', Number(this.value))" />
+              <span id="imgScaleLabel" class="font-mono w-9 text-right">100%</span>
+            </div>
+            <button onclick="updateField('imageDataUrl', null)" class="w-full py-1 text-[11px] text-red-600 border border-red-200 rounded hover:bg-red-50">이미지 제거</button>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold mb-1">하단 캡션</label>
+            <input id="inpCaption" oninput="updateField('caption', this.value)" placeholder="[그림 1] 설명 캡션" class="w-full px-2.5 py-1.5 border border-lineSoft rounded bg-paper/40 text-[11px]" />
+          </div>
+        </div>
+
+        <!-- TAB 3: 문체 스냅샷 & 프롬프트 -->
+        <div id="rpanel-prompt" class="space-y-3 hidden">
+          <div class="space-y-2 p-3 rounded border border-lineSoft bg-paper/60">
+            <div class="flex justify-between items-center">
+              <span class="text-[11px] font-semibold">문체 스냅샷 조절</span>
+              <button onclick="resetStyle()" class="text-[10px] text-slateAccent hover:text-terracotta">기본값</button>
+            </div>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-2 text-[10px]">
+              <div><div class="flex justify-between"><span>구조·실행</span><span id="sv-structure">70</span></div><input type="range" id="ss-structure" min="0" max="100" value="70" oninput="setStyle('structure', this.value)" /></div>
+              <div><div class="flex justify-between"><span>대화 온도</span><span id="sv-warmth">65</span></div><input type="range" id="ss-warmth" min="0" max="100" value="65" oninput="setStyle('warmth', this.value)" /></div>
+              <div><div class="flex justify-between"><span>문장 호흡</span><span id="sv-pacing">30</span></div><input type="range" id="ss-pacing" min="0" max="100" value="30" oninput="setStyle('pacing', this.value)" /></div>
+              <div><div class="flex justify-between"><span>현장감</span><span id="sv-realism">60</span></div><input type="range" id="ss-realism" min="0" max="100" value="60" oninput="setStyle('realism', this.value)" /></div>
+            </div>
+          </div>
+
+          <div class="flex gap-1 text-[10px] font-semibold">
+            <button onclick="setPromptMode('manuscript')" data-pm="manuscript" class="pm-btn flex-1 py-1.5 rounded bg-terracottaSoft text-terracotta">원고 요청</button>
+            <button onclick="setPromptMode('diagram')" data-pm="diagram" class="pm-btn flex-1 py-1.5 rounded bg-paper text-slateAccent">도식 설계</button>
+            <button onclick="setPromptMode('checklist')" data-pm="checklist" class="pm-btn flex-1 py-1.5 rounded bg-paper text-slateAccent">체크리스트</button>
+          </div>
+
+          <textarea id="promptBox" readonly rows="10" class="w-full p-2.5 text-[11px] leading-relaxed bg-paper border border-lineSoft rounded font-mono resize-y"></textarea>
+          <button onclick="copyPrompt()" class="w-full py-2 bg-terracotta text-white rounded text-xs font-semibold hover:opacity-90">프롬프트 복사하기</button>
+        </div>
+
+      </div>
+    </aside>
+  </div>
+
+  <!-- 목차 개요 모달 -->
+  <div id="tocModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-lg shadow-2xl max-w-lg w-full border border-lineSoft overflow-hidden flex flex-col max-h-[80vh]">
+      <div class="px-4 py-3 bg-[#181716] text-white flex justify-between items-center">
+        <h3 class="text-sm font-semibold">전체 목차 개요 (TOC)</h3>
+        <button onclick="closeTOCModal()" class="text-stone-400 hover:text-white text-lg">&times;</button>
+      </div>
+      <div id="tocModalList" class="p-4 overflow-y-auto divide-y divide-lineSoft flex-1"></div>
+    </div>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toast" class="fixed bottom-4 right-4 bg-[#181716] text-white text-xs px-4 py-2 rounded shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <!-- 다중 페이지 PDF 인쇄 영역 -->
+  <div id="printExportArea"></div>
+
+  <script>
+    const STORAGE_KEY = 'unified_ebook_studio_v3';
+
+    const DEFAULT_PAGES = [
+      {
+        id: 'cover', isCover: true, group: '표지', status: 'done', font: 'serif',
+        accentColor: '#C25E1A',
+        coverLead: '생각을 구조로,\n아이디어를 책으로',
+        coverDesc: '원고 편집, 표지 디자인, 스펙 메타데이터, SVG 도식과 라이브 스케치까지 하나의 워크스페이스에서 완성하는 통합 인터랙티브 전자북 스튜디오입니다.',
+        title: '명쾌하고 다정한\n설계자의 노트',
+        author: 'Unified Book Studio'
+      },
+      {
+        id: 'p1', group: 'Part 1. 시작과 시선', category: '디자인 마케팅', status: 'done', font: 'serif',
+        title: '완벽한 계획보다 오늘 10분의 스케치가 나은 이유',
+        showSpecs: false, spec1: '48.5 ㎡', spec2: 'CH 3,400mm', spec3: '크림지, 잉크, 테라코타', spec4: '2700K 간접 조명',
+        body: '머릿속의 완벽함은 실제 공간에 존재하지 않습니다. 고칠 수 있는 것은 오직 이미 만들어진 것뿐입니다. 엉성하더라도 눈앞에 놓인 10분짜리 스케치가 며칠 밤을 새워 머릿속으로만 굴린 계획보다 훨씬 단단합니다.',
+        actionLabel: '디자이너 노트',
+        action: '타이머를 10분에 맞추고, 빈 메모장에 핵심 덩어리 3개만 거칠게 적어보세요.',
+        visualMode: 'preset', diagramType: 'step3',
+        diagramData: { step1: '10분 스케치', step2: '핵심 구조화', step3: '즉시 검증' },
+        caption: '[그림 1] 계획보다 실행이 빠른 3단계 스케치 프로세스',
+        checklist: ['타이머 10분 맞추기', '핵심 덩어리 3개만 스케치하기', '내일 확인할 질문 1개 표시하기'],
+        memo: ''
+      },
+      {
+        id: 'p2', group: 'Part 2. 공간과 구조', category: 'ZONE 01 · WELCOME LOUNGE', status: 'outline', font: 'serif',
+        title: '빛의 절제와 원초적 물성으로\n정적 몰입감을 형성하는 전이 공간',
+        showSpecs: true, spec1: '48.5 ㎡ (14.7 py)', spec2: 'CH: 3,400 mm', spec3: '송판 노출 콘크리트, 탄화 오크목, 브러쉬드 브라스', spec4: '간접 코브 라이팅 (2700K), 마그네틱 스팟',
+        body: '외부 도시 환경의 시각적 소음을 차단하고 방문객의 시선을 서서히 심층부로 유도하는 중첩 구조를 취한다. 거친 표면의 콘크리트 월과 온기 있는 목재 루버의 질감 대비는 머무는 이에게 몰입감을 제공한다.',
+        actionLabel: '디자이너 노트',
+        action: '공간을 방문했을 때 처음 3초 안에 시선이 머무는 포컬 포인트를 기록해 보세요.',
+        visualMode: 'preset', diagramType: 'zoning',
+        diagramData: { core: '리셉션 코어', zoneA: '웰컴 라운지', zoneB: '프라이빗 룸', zoneC: '전시 갤러리' },
+        caption: '[FIG 01] 주출입구 조닝 및 동선 관계도',
+        checklist: ['주출입구 시선 유도축 확인', '마감재 3종 대비 점검', '조명 색온도(K) 체크'],
+        memo: ''
+      },
+      {
+        id: 'p3', group: 'Part 2. 공간과 구조', category: 'MATERIAL ARCHIVE', status: 'draft', font: 'sans',
+        title: '오감을 자극하는 천연 재료의 결,\n촉각적 경험 중심의 라이브러리',
+        showSpecs: true, spec1: '32.4 ㎡ (9.8 py)', spec2: 'CH: 2,900 mm', spec3: '모르타르 미장, 월넛 원목, 리넨 패브릭', spec4: 'CRI 95+ 고연색성 조명 (3500K)',
+        body: '공간의 미학은 손끝이 닿는 질감에서 완성된다. 자연에서 채취한 암석과 목재의 나이테, 금속의 산화 과정을 직접 조합할 수 있는 머티리얼 칩 보드를 통해 설계의 밀도를 높인다.',
+        actionLabel: '디자이너 노트',
+        action: '자주 쓰는 마감재 4가지를 4-Grid 보드에 조합해 보세요.',
+        visualMode: 'preset', diagramType: 'materials',
+        diagramData: { m1: 'Rough Concrete\n(노출 콘크리트)', m2: 'Burned Oak\n(탄화 오크)', m3: 'Brushed Brass\n(브러쉬드 브라스)', m4: 'Natural Linen\n(내추럴 리넨)' },
+        caption: '[FIG 02] 4-Grid 머티리얼 칩 조합 매트릭스',
+        checklist: ['표면 질감 대비 확인', '유지관리 난이도 점검'],
+        memo: ''
+      }
+    ];
+
+    let state = loadState();
+    let curIdx = 0;
+    let currentZoom = 1.0;
+    let sheetView = 'page';
+    let promptMode = 'manuscript';
+    let penTool = 'pen';
+    let penColor = '#1E1C1A';
+    let isDrawing = false;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        pages: JSON.parse(JSON.stringify(DEFAULT_PAGES)),
+        bookSize: 'size-a5',
+        style: { structure: 70, warmth: 65, pacing: 30, realism: 60 }
+      };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        document.getElementById('autoSaveLabel').textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      } catch (e) {}
+    }
+
+    function curPage() {
+      return state.pages[curIdx] || state.pages[0];
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      setTimeout(() => t.classList.add('opacity-0'), 1700);
+    }
+
+    function esc(str) {
+      return String(str || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+    }
+
+    /* SVG 다이어그램 빌더 */
+    function buildSVG(type, d = {}) {
+      if (type === 'step3') {
+        return `<svg viewBox="0 0 340 96" class="w-full h-full max-h-[128px]">
+          <defs><marker id="arr" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><polygon points="0 0,6 3,0 6" fill="#1E1C1A"/></marker></defs>
+          <rect x="6" y="24" width="88" height="48" rx="4" fill="#FFFFFF" stroke="#1E1C1A" stroke-width="1.3"/>
+          <text x="50" y="51" text-anchor="middle" font-size="10.5" font-weight="600">${esc(d.step1 || '1단계')}</text>
+          <line x1="94" y1="48" x2="119" y2="48" stroke="#1E1C1A" stroke-width="1.3" marker-end="url(#arr)"/>
+          <rect x="125" y="24" width="88" height="48" rx="4" fill="#FFFFFF" stroke="#1E1C1A" stroke-width="1.3"/>
+          <text x="169" y="51" text-anchor="middle" font-size="10.5" font-weight="600">${esc(d.step2 || '2단계')}</text>
+          <line x1="213" y1="48" x2="238" y2="48" stroke="#1E1C1A" stroke-width="1.3" marker-end="url(#arr)"/>
+          <rect x="244" y="20" width="90" height="56" rx="4" fill="#F6EAE2" stroke="#C25E1A" stroke-width="1.6"/>
+          <text x="289" y="51" text-anchor="middle" font-size="10.5" font-weight="700">${esc(d.step3 || '3단계')}</text>
+        </svg>`;
+      }
+      if (type === 'matrix2x2') {
+        return `<svg viewBox="0 0 320 126" class="w-full h-full max-h-[128px]">
+          <line x1="160" y1="6" x2="160" y2="120" stroke="#DDD7CC" stroke-dasharray="3,3"/>
+          <line x1="16" y1="63" x2="304" y2="63" stroke="#DDD7CC" stroke-dasharray="3,3"/>
+          <rect x="22" y="10" width="128" height="44" rx="3" fill="#FFFFFF" stroke="#5C6B73"/>
+          <text x="86" y="35" text-anchor="middle" font-size="10">${esc(d.tl || '좌상단')}</text>
+          <rect x="170" y="10" width="128" height="44" rx="3" fill="#F6EAE2" stroke="#C25E1A" stroke-width="1.5"/>
+          <text x="234" y="35" text-anchor="middle" font-size="10" font-weight="700">${esc(d.tr || '우상단 (핵심)')}</text>
+          <rect x="22" y="72" width="128" height="44" rx="3" fill="#FFFFFF" stroke="#DDD7CC"/>
+          <text x="86" y="97" text-anchor="middle" font-size="10">${esc(d.bl || '좌하단')}</text>
+          <rect x="170" y="72" width="128" height="44" rx="3" fill="#FAF7F2" stroke="#5C6B73"/>
+          <text x="234" y="97" text-anchor="middle" font-size="10">${esc(d.br || '우하단')}</text>
+        </svg>`;
+      }
+      if (type === 'pyramid3') {
+        return `<svg viewBox="0 0 320 126" class="w-full h-full max-h-[128px]">
+          <polygon points="160,8 112,44 208,44" fill="#C25E1A"/>
+          <text x="160" y="32" text-anchor="middle" font-size="9.5" fill="#FFFFFF" font-weight="700">${esc(d.top || '원칙/목표')}</text>
+          <polygon points="108,48 212,48 248,84 72,84" fill="#F6EAE2" stroke="#C25E1A"/>
+          <text x="160" y="69" text-anchor="middle" font-size="10" font-weight="600">${esc(d.mid || '전략')}</text>
+          <polygon points="68,88 252,88 292,120 28,120" fill="#FFFFFF" stroke="#1E1C1A"/>
+          <text x="160" y="107" text-anchor="middle" font-size="10">${esc(d.bot || '실행')}</text>
+        </svg>`;
+      }
+      if (type === 'zoning') {
+        return `<svg viewBox="0 0 360 132" class="w-full h-full max-h-[128px]">
+          <line x1="180" y1="20" x2="180" y2="118" stroke="#DDD7CC" stroke-dasharray="3,3"/>
+          <line x1="30" y1="68" x2="330" y2="68" stroke="#DDD7CC" stroke-dasharray="3,3"/>
+          <circle cx="72" cy="68" r="29" fill="#FAF7F2" stroke="#5C6B73" stroke-width="1.3"/>
+          <text x="72" y="71" text-anchor="middle" font-size="9.5" font-weight="600">${esc(d.zoneA || '존 A')}</text>
+          <rect x="135" y="48" width="90" height="40" rx="4" fill="#FFFFFF" stroke="#1E1C1A" stroke-width="1.8"/>
+          <text x="180" y="71" text-anchor="middle" font-size="10" font-weight="700">${esc(d.core || '핵심 코어')}</text>
+          <circle cx="288" cy="68" r="29" fill="#FAF7F2" stroke="#5C6B73" stroke-width="1.3"/>
+          <text x="288" y="71" text-anchor="middle" font-size="9.5" font-weight="600">${esc(d.zoneB || '존 B')}</text>
+          <rect x="135" y="8" width="90" height="24" rx="3" fill="#F6EAE2" stroke="#C25E1A"/>
+          <text x="180" y="23" text-anchor="middle" font-size="9" fill="#C25E1A" font-weight="600">${esc(d.zoneC || '서브 존')}</text>
+        </svg>`;
+      }
+      if (type === 'materials') {
+        return `<div class="grid grid-cols-2 gap-1.5 w-full max-w-[320px] h-[116px]">
+          <div class="border border-ink p-1.5 flex flex-col justify-between bg-[#ECEBE8]">
+            <span class="text-[7.5px] font-mono text-slateAccent">MAT-01</span>
+            <span class="text-[9.5px] font-semibold font-serif whitespace-pre-line leading-tight">${esc(d.m1 || 'Concrete')}</span>
+          </div>
+          <div class="border border-ink p-1.5 flex flex-col justify-between bg-[#382B21] text-amber-50">
+            <span class="text-[7.5px] font-mono opacity-60">MAT-02</span>
+            <span class="text-[9.5px] font-semibold font-serif whitespace-pre-line leading-tight">${esc(d.m2 || 'Oak')}</span>
+          </div>
+          <div class="border border-ink p-1.5 flex flex-col justify-between bg-[#D8B87E] text-[#292211]">
+            <span class="text-[7.5px] font-mono opacity-70">MAT-03</span>
+            <span class="text-[9.5px] font-semibold font-serif whitespace-pre-line leading-tight">${esc(d.m3 || 'Brass')}</span>
+          </div>
+          <div class="border border-ink p-1.5 flex flex-col justify-between bg-[#FCF9F2] text-[#333]">
+            <span class="text-[7.5px] font-mono text-slateAccent">MAT-04</span>
+            <span class="text-[9.5px] font-semibold font-serif whitespace-pre-line leading-tight">${esc(d.m4 || 'Linen')}</span>
+          </div>
+        </div>`;
+      }
+      return '';
+    }
+
+    /* 목차 및 진척도 렌더 */
+    function renderTOC() {
+      const done = state.pages.filter(p => p.status === 'done').length;
+      const total = state.pages.length;
+      document.getElementById('progressLabel').textContent = `${done} / ${total} 완료`;
+      document.getElementById('progressBar').style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
+
+      const groups = [...new Set(state.pages.map(p => p.group || '기타'))];
+      let html = '';
+      groups.forEach(g => {
+        html += `<div class="mb-2"><div class="px-2 py-1 text-[10px] font-semibold text-slateAccent uppercase tracking-wider">${esc(g)}</div><div class="space-y-0.5">`;
+        state.pages.forEach((p, i) => {
+          if ((p.group || '기타') !== g) return;
+          const active = i === curIdx;
+          const dot = p.status === 'done' ? 'bg-terracotta' : (p.status === 'outline' ? 'bg-slateAccent' : 'bg-lineSoft');
+          html += `<button onclick="goToPage(${i})" class="w-full text-left px-2.5 py-1.5 rounded flex items-center justify-between gap-2 text-[11px] transition ${active ? 'bg-terracottaSoft text-ink font-semibold border border-terracotta/30' : 'hover:bg-paper text-ink/80'}">
+            <span class="truncate">${p.isCover ? '표지 · ' : `${i}. `}${esc((p.title || '무제').split('\n')[0])}</span>
+            <span class="w-2 h-2 rounded-full shrink-0 ${dot}"></span>
+          </button>`;
+        });
+        html += `</div></div>`;
+      });
+      document.getElementById('tocList').innerHTML = html;
+    }
+
+    /* 중앙 시트 렌더 */
+    function renderSheet() {
+      const p = curPage();
+      const sheet = document.getElementById('liveSheet');
+      sheet.className = `book-sheet ${state.bookSize}`;
+      sheet.style.fontFamily = p.font === 'sans' ? '"Noto Sans KR", sans-serif' : '"Nanum Myeongjo", "Noto Serif KR", serif';
+
+      document.getElementById('pageIndicator').textContent = p.isCover ? 'COVER' : `${curIdx} / ${state.pages.length - 1}`;
+      document.getElementById('btnPrev').disabled = curIdx <= 0;
+      document.getElementById('btnNext').disabled = curIdx >= state.pages.length - 1;
+      document.getElementById('btnDelete').disabled = state.pages.length <= 1;
+      document.getElementById('headerCharCount').textContent = (p.body || '').length.toLocaleString();
+      document.getElementById('globalBookSize').value = state.bookSize;
+
+      if (p.isCover) {
+        const accent = p.accentColor || '#C25E1A';
+        sheet.innerHTML = `
+          <div style="background:${accent}; height:40%; padding:36px 32px;" class="flex flex-col justify-between text-white">
+            <h1 contenteditable="true" onblur="updateField('coverLead', this.innerText)" class="text-[22px] font-extrabold leading-tight font-sans whitespace-pre-line">${esc(p.coverLead)}</h1>
+            <p contenteditable="true" onblur="updateField('coverDesc', this.innerText)" class="text-[11px] leading-relaxed text-white/95 font-sans">${esc(p.coverDesc)}</p>
+          </div>
+          <div class="flex-1 p-8 flex flex-col justify-between bg-white">
+            <div class="flex flex-col items-center gap-2 mt-2">
+              <span class="text-[8px] font-mono tracking-[0.22em] text-slateAccent font-bold">INTERACTIVE E-BOOK</span>
+              <div class="flex gap-1.5 items-center"><div class="w-3 h-3 rounded-full bg-ink"></div><div class="w-8 h-3 rounded-full bg-ink"></div></div>
+            </div>
+            <div class="text-center mb-4">
+              <div contenteditable="true" onblur="updateField('title', this.innerText)" class="text-[24px] font-extrabold leading-snug text-ink mb-3 whitespace-pre-line">${esc(p.title)}</div>
+              <div contenteditable="true" onblur="updateField('author', this.innerText)" class="text-[11px] text-slateAccent tracking-wider font-sans">${esc(p.author)}</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (sheetView === 'checklist') {
+        const list = p.checklist || ['핵심 내용 1줄 요약하기', '오늘 바로 실행할 1가지 정하기'];
+        sheet.innerHTML = `
+          <div class="p-8 h-full flex flex-col justify-between bg-white font-sans">
+            <div>
+              <div class="text-[10px] font-mono text-terracotta font-semibold tracking-wider mb-1">&lt;CHECKLIST CARD&gt;</div>
+              <h2 class="text-[16px] font-bold text-ink mb-4 leading-snug">${esc((p.title || '').replace(/\n/g, ' '))}</h2>
+              <div class="space-y-2.5 mb-5">
+                ${list.map((c, i) => `
+                  <label class="flex items-start gap-2.5 p-3 rounded border border-lineSoft bg-paper/60 cursor-pointer">
+                    <input type="checkbox" class="mt-0.5 accent-[#C25E1A]" />
+                    <span class="text-[12px] text-ink">${i + 1}. ${esc(c)}</span>
+                  </label>`).join('')}
+              </div>
+              <div class="p-3 rounded border border-dashed border-lineSoft text-[11px] text-slateAccent">
+                <div class="font-semibold text-ink mb-2">나의 한 줄 기록</div>
+                <div class="h-6 border-b border-lineSoft"></div>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-lineSoft flex justify-end text-[9px] font-mono text-slateAccent">
+              <span>PAGE ${String(curIdx).padStart(2, '0')}</span>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      let specsHTML = '';
+      if (p.showSpecs) {
+        specsHTML = `
+          <div class="grid grid-cols-2 gap-x-3 gap-y-1 py-2 px-2.5 bg-paper border-l-2 border-ink mb-3 text-[9.5px] font-mono">
+            <div class="truncate"><span class="text-slateAccent">SPEC 1:</span> <strong>${esc(p.spec1)}</strong></div>
+            <div class="truncate"><span class="text-slateAccent">SPEC 2:</span> <strong>${esc(p.spec2)}</strong></div>
+            <div class="col-span-2 truncate"><span class="text-slateAccent">MAT:</span> ${esc(p.spec3)}</div>
+            <div class="col-span-2 truncate"><span class="text-slateAccent">OPT:</span> ${esc(p.spec4)}</div>
+          </div>`;
+      }
+
+      let visualHTML = '';
+      if (p.visualMode === 'sketch' && p.sketchDataUrl) {
+        visualHTML = `<img src="${p.sketchDataUrl}" class="max-h-[125px] object-contain border border-lineSoft rounded bg-white p-1" />`;
+      } else if (p.visualMode === 'image' && p.imageDataUrl) {
+        const fc = p.imageFilter === 'monochrome' ? 'filter-monochrome' : (p.imageFilter === 'blueprint' ? 'filter-blueprint' : '');
+        const sc = (p.imageScale || 100) / 100;
+        visualHTML = `<img src="${p.imageDataUrl}" class="max-h-[125px] object-contain border border-ink ${fc}" style="transform: scale(${sc});" />`;
+      } else if (p.visualMode !== 'empty') {
+        visualHTML = buildSVG(p.diagramType || 'step3', p.diagramData);
+      }
+
+      const noteLabel = p.actionLabel || '디자이너 노트';
+
+      sheet.innerHTML = `
+        <div class="p-8 pb-5 h-full flex flex-col justify-between bg-white">
+          <div>
+            <div class="flex justify-between items-center text-[9.5px] font-mono text-terracotta font-semibold mb-2">
+              <span contenteditable="true" onblur="updateField('category', this.innerText)">&lt;${esc(p.category)}&gt;</span>
+              <span class="text-slateAccent font-normal">${esc(p.group)}</span>
+            </div>
+            <h2 contenteditable="true" onblur="updateField('title', this.innerText)" class="text-[17px] font-extrabold leading-[1.42] text-ink mb-2.5 whitespace-pre-line">${esc(p.title)}</h2>
+            <div class="w-full h-px bg-ink mb-3"></div>
+            ${specsHTML}
+            <p contenteditable="true" onblur="updateField('body', this.innerText)" class="text-[10.5px] leading-[1.95] text-ink/90 text-justify whitespace-pre-line mb-3">${esc(p.body)}</p>
+            ${p.action ? `<div class="p-2.5 rounded bg-terracottaSoft/60 border border-terracotta/25 text-[10px] font-sans leading-relaxed"><strong class="text-terracotta" contenteditable="true" onblur="updateField('actionLabel', this.innerText)">${esc(noteLabel)}</strong> <span class="text-terracotta">·</span> <span contenteditable="true" onblur="updateField('action', this.innerText)">${esc(p.action)}</span></div>` : ''}
+          </div>
+
+          <div>
+            ${p.visualMode === 'empty' ? '' : `
+              <div class="border-t border-lineSoft pt-2 mb-2 flex flex-col items-center justify-center min-h-[135px]">
+                <div class="w-full flex items-center justify-center overflow-hidden">${visualHTML || '<span class="text-[10px] text-slateAccent font-sans">우측 [도식 · 스케치] 탭에서 시각화 요소를 추가하세요</span>'}</div>
+                ${p.caption ? `<div class="text-[8.5px] font-mono text-slateAccent mt-1">${esc(p.caption)}</div>` : ''}
+              </div>
+            `}
+            <div class="pt-2 border-t border-ink flex justify-end items-center text-[8.5px] font-mono text-slateAccent">
+              <span class="text-ink font-bold">PAGE ${String(curIdx).padStart(2, '0')}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* 우측 에디터 동기화 */
+    function syncEditor() {
+      const p = curPage();
+      document.getElementById('inpStatus').value = p.status || 'draft';
+      document.getElementById('inpFont').value = p.font || 'serif';
+
+      const isCover = !!p.isCover;
+      document.getElementById('coverEditorFields').classList.toggle('hidden', !isCover);
+      document.getElementById('bodyEditorFields').classList.toggle('hidden', isCover);
+
+      if (isCover) {
+        document.getElementById('inpCoverLead').value = p.coverLead || '';
+        document.getElementById('inpCoverDesc').value = p.coverDesc || '';
+        document.getElementById('inpCoverTitle').value = p.title || '';
+        document.getElementById('inpCoverAuthor').value = p.author || '';
+        document.getElementById('inpCoverColor').value = p.accentColor || '#C25E1A';
+      } else {
+        document.getElementById('inpGroup').value = p.group || '';
+        document.getElementById('inpCategory').value = p.category || '';
+        document.getElementById('inpTitle').value = p.title || '';
+        document.getElementById('inpShowSpecs').checked = !!p.showSpecs;
+        document.getElementById('inpSpec1').value = p.spec1 || '';
+        document.getElementById('inpSpec2').value = p.spec2 || '';
+        document.getElementById('inpSpec3').value = p.spec3 || '';
+        document.getElementById('inpSpec4').value = p.spec4 || '';
+        document.getElementById('inpBody').value = p.body || '';
+        document.getElementById('inpActionLabel').value = p.actionLabel || '디자이너 노트';
+        document.getElementById('inpAction').value = p.action || '';
+        document.getElementById('inpMemo').value = p.memo || '';
+        document.getElementById('inpDiagramType').value = p.diagramType || 'step3';
+        document.getElementById('inpCaption').value = p.caption || '';
+        document.getElementById('inpImageScale').value = p.imageScale || 100;
+        document.getElementById('imgScaleLabel').textContent = (p.imageScale || 100) + '%';
+        setVisualModeUI(p.visualMode || 'preset');
+        renderDiagramNodeInputs();
+        loadSketchToCanvas();
+      }
+      renderPrompt();
+    }
+
+    function renderDiagramNodeInputs() {
+      const p = curPage();
+      const box = document.getElementById('diagramNodeInputs');
+      const d = p.diagramData || {};
+      const type = p.diagramType || 'step3';
+      let fields = [];
+      if (type === 'step3') fields = [['step1', '1단계'], ['step2', '2단계'], ['step3', '3단계 (강조)']];
+      else if (type === 'matrix2x2') fields = [['tl', '좌상단'], ['tr', '우상단 (강조)'], ['bl', '좌하단'], ['br', '우하단']];
+      else if (type === 'pyramid3') fields = [['top', '상단'], ['mid', '중단'], ['bot', '하단']];
+      else if (type === 'zoning') fields = [['core', '핵심 코어'], ['zoneA', '좌측 존'], ['zoneB', '우측 존'], ['zoneC', '상단 존']];
+      else if (type === 'materials') fields = [['m1', '칩 1'], ['m2', '칩 2'], ['m3', '칩 3'], ['m4', '칩 4']];
+
+      box.innerHTML = fields.map(([k, label]) => `
+        <input value="${esc(d[k] || '')}" placeholder="${label}" oninput="updateDiagramNode('${k}', this.value)" class="w-full px-2 py-1 border border-lineSoft rounded bg-white text-[11px]" />
+      `).join('');
+    }
+
+    function updateDiagramNode(key, val) {
+      const p = curPage();
+      if (!p.diagramData) p.diagramData = {};
+      p.diagramData[key] = val;
+      renderSheet();
+      saveState();
+    }
+
+    function updateField(field, val) {
+      curPage()[field] = val;
+      renderSheet();
+      renderTOC();
+      renderPrompt();
+      if (field === 'imageScale') document.getElementById('imgScaleLabel').textContent = val + '%';
+      saveState();
+    }
+
+    /* 탭 / 뷰 / 모드 전환 */
+    function switchRightTab(tab) {
+      ['text', 'visual', 'prompt'].forEach(t => {
+        document.getElementById(`rpanel-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`rtab-${t}`).className = t === tab
+          ? 'flex-1 py-2.5 border-b-2 border-ink text-ink bg-white'
+          : 'flex-1 py-2.5 border-b-2 border-transparent text-slateAccent hover:text-ink';
+      });
+    }
+
+    function setSheetView(v) {
+      sheetView = v;
+      document.querySelectorAll('.sview-btn').forEach(b => {
+        b.className = b.dataset.sview === v
+          ? 'sview-btn text-[11px] px-2.5 py-0.5 rounded font-medium bg-ink text-white'
+          : 'sview-btn text-[11px] px-2.5 py-0.5 rounded font-medium text-slateAccent hover:text-ink';
+      });
+      renderSheet();
+    }
+
+    function setVisualModeUI(mode) {
+      document.querySelectorAll('.vmode-btn').forEach(b => {
+        b.className = b.dataset.vmode === mode
+          ? 'vmode-btn py-1 rounded bg-white text-ink shadow-sm'
+          : 'vmode-btn py-1 rounded text-slateAccent';
+      });
+      ['preset', 'sketch', 'image'].forEach(m => {
+        document.getElementById(`vbox-${m}`).classList.toggle('hidden', m !== mode);
+      });
+    }
+
+    function setVisualMode(mode) {
+      curPage().visualMode = mode;
+      setVisualModeUI(mode);
+      renderSheet();
+      saveState();
+    }
+
+    function changeBookSize(size) {
+      state.bookSize = size;
+      renderSheet();
+      saveState();
+    }
+
+    function applyZoom(z) {
+      currentZoom = Math.min(Math.max(z, 0.5), 1.6);
+      document.getElementById('bookStage').style.transform = `scale(${currentZoom})`;
+      document.getElementById('zoomLabel').textContent = `${Math.round(currentZoom * 100)}%`;
+    }
+
+    function toggleLeftPanel() {
+      document.getElementById('leftPanel').classList.toggle('hidden');
+    }
+
+    /* 페이지 CRUD */
+    function goToPage(idx) {
+      curIdx = idx;
+      renderAll();
+    }
+    function prevPage() { if (curIdx > 0) goToPage(curIdx - 1); }
+    function nextPage() { if (curIdx < state.pages.length - 1) goToPage(curIdx + 1); }
+
+    function addPage() {
+      const p = {
+        id: 'p-' + Date.now(), group: '새 챕터', category: 'NEW SECTION', status: 'draft', font: 'serif',
+        title: '새 페이지 제목을 입력하세요',
+        showSpecs: false, spec1: '', spec2: '', spec3: '', spec4: '',
+        body: '여기에 본문 원고를 작성하거나 중앙 시트를 직접 클릭해 수정하세요.',
+        actionLabel: '디자이너 노트',
+        action: '오늘 바로 실행할 한 가지 행동을 적어보세요.',
+        visualMode: 'preset', diagramType: 'step3',
+        diagramData: { step1: '관찰', step2: '설계', step3: '실행' },
+        caption: '[그림] 다이어그램 설명',
+        checklist: ['핵심 내용 점검하기', '실행 항목 체크하기'],
+        memo: ''
+      };
+      state.pages.splice(curIdx + 1, 0, p);
+      curIdx++;
+      saveState();
+      renderAll();
+      showToast('새 페이지를 추가했습니다.');
+    }
+
+    function duplicatePage() {
+      const copy = JSON.parse(JSON.stringify(curPage()));
+      copy.id = 'p-' + Date.now();
+      copy.isCover = false;
+      state.pages.splice(curIdx + 1, 0, copy);
+      curIdx++;
+      saveState();
+      renderAll();
+      showToast('페이지를 복제했습니다.');
+    }
+
+    function deletePage() {
+      if (state.pages.length <= 1) return;
+      state.pages.splice(curIdx, 1);
+      if (curIdx >= state.pages.length) curIdx = state.pages.length - 1;
+      saveState();
+      renderAll();
+      showToast('페이지를 삭제했습니다.');
+    }
+
+    /* 스케치 캔버스 */
+    const canvas = document.getElementById('sketchCanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+    function canvasPos(e) {
+      const r = canvas.getBoundingClientRect();
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: (cx - r.left) * (canvas.width / r.width), y: (cy - r.top) * (canvas.height / r.height) };
+    }
+    canvas.addEventListener('mousedown', e => { isDrawing = true; const pt = canvasPos(e); ctx.beginPath(); ctx.moveTo(pt.x, pt.y); });
+    canvas.addEventListener('mousemove', e => {
+      if (!isDrawing) return;
+      const pt = canvasPos(e);
+      const w = Number(document.getElementById('penWidth').value);
+      ctx.strokeStyle = penTool === 'eraser' ? '#FFFFFF' : penColor;
+      ctx.lineWidth = penTool === 'eraser' ? w * 3 : w;
+      ctx.lineTo(pt.x, pt.y); ctx.stroke();
+    });
+    window.addEventListener('mouseup', () => {
+      if (!isDrawing) return;
+      isDrawing = false; ctx.closePath();
+      curPage().sketchDataUrl = canvas.toDataURL();
+      curPage().visualMode = 'sketch';
+      renderSheet(); saveState();
+    });
+
+    function loadSketchToCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const url = curPage().sketchDataUrl;
+      if (url) { const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0); img.src = url; }
+    }
+    function clearSketch() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      curPage().sketchDataUrl = null;
+      renderSheet(); saveState();
+    }
+    function setPenTool(t) {
+      penTool = t;
+      document.getElementById('btnToolPen').className = t === 'pen' ? 'px-2 py-0.5 rounded bg-ink text-white text-[10px]' : 'px-2 py-0.5 rounded text-slateAccent text-[10px]';
+      document.getElementById('btnToolEraser').className = t === 'eraser' ? 'px-2 py-0.5 rounded bg-ink text-white text-[10px]' : 'px-2 py-0.5 rounded text-slateAccent text-[10px]';
+    }
+    function setPenColor(c) { penColor = c; setPenTool('pen'); }
+
+    /* 이미지 업로드 & Ctrl+V */
+    document.getElementById('dropZone').onclick = () => document.getElementById('inpImageFile').click();
+    function readImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        curPage().imageDataUrl = e.target.result;
+        curPage().visualMode = 'image';
+        setVisualModeUI('image');
+        renderSheet(); saveState();
+        showToast('이미지를 삽입했습니다.');
+      };
+      reader.readAsDataURL(file);
+    }
+    function handleImageUpload(e) { if (e.target.files[0]) readImageFile(e.target.files[0]); }
+    window.addEventListener('paste', e => {
+      if (!e.clipboardData) return;
+      for (const item of e.clipboardData.items) {
+        if (item.type.includes('image')) { readImageFile(item.getAsFile()); switchRightTab('visual'); break; }
+      }
+    });
+
+    /* 문체 스냅샷 & 프롬프트 */
+    function setStyle(k, v) { state.style[k] = Number(v); document.getElementById(`sv-${k}`).textContent = v; renderPrompt(); saveState(); }
+    function resetStyle() {
+      state.style = { structure: 70, warmth: 65, pacing: 30, realism: 60 };
+      ['structure', 'warmth', 'pacing', 'realism'].forEach(k => {
+        document.getElementById(`ss-${k}`).value = state.style[k];
+        document.getElementById(`sv-${k}`).textContent = state.style[k];
+      });
+      renderPrompt(); saveState();
+    }
+    function setPromptMode(m) {
+      promptMode = m;
+      document.querySelectorAll('.pm-btn').forEach(b => {
+        b.className = b.dataset.pm === m ? 'pm-btn flex-1 py-1.5 rounded bg-terracottaSoft text-terracotta' : 'pm-btn flex-1 py-1.5 rounded bg-paper text-slateAccent';
+      });
+      renderPrompt();
+    }
+    function renderPrompt() {
+      const p = curPage(), s = state.style;
+      const text = promptMode === 'manuscript'
+        ? `[원고 작성 요청]\n- 제목: ${(p.title || '').replace(/\n/g, ' ')}\n- 문체 스냅샷: 구조·실행 ${s.structure} / 대화 온도 ${s.warmth} / 문장 호흡 ${s.pacing} / 현장감 ${s.realism}\n- 현재 본문: ${p.body || ''}\n- ${p.actionLabel || '디자이너 노트'}: ${p.action || ''}`
+        : promptMode === 'diagram'
+        ? `[도식 설계 요청]\n- 주제: ${(p.title || '').replace(/\n/g, ' ')}\n- 유형: ${p.diagramType || 'step3'}\n- 캡션: ${p.caption || ''}`
+        : `[체크리스트 카드 요청]\n- 주제: ${(p.title || '').replace(/\n/g, ' ')}\n- 항목: ${(p.checklist || []).join(' / ')}`;
+      document.getElementById('promptBox').value = text;
+    }
+    function copyPrompt() {
+      const el = document.getElementById('promptBox'); el.select();
+      try { document.execCommand('copy'); showToast('프롬프트를 복사했습니다.'); } catch (e) {}
+    }
+
+    /* 목차 모달 */
+    function openTOCModal() {
+      document.getElementById('tocModalList').innerHTML = state.pages.map((p, i) => `
+        <button onclick="goToPage(${i}); closeTOCModal();" class="w-full py-2.5 px-2 flex items-center justify-between text-left hover:bg-paper rounded">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="font-mono text-[11px] font-bold text-terracotta w-10">${p.isCover ? 'CVR' : 'P.' + String(i).padStart(2, '0')}</span>
+            <span class="text-xs font-medium text-ink truncate">${esc((p.title || '무제').split('\n')[0])}</span>
+          </div>
+          <span class="text-[10px] font-mono text-slateAccent">${p.status || 'draft'}</span>
+        </button>
+      `).join('');
+      document.getElementById('tocModal').classList.remove('hidden');
+    }
+    function closeTOCModal() { document.getElementById('tocModal').classList.add('hidden'); }
+
+    /* JSON 내보내기 / 불러오기 / 초기화 */
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'unified_ebook_studio.json'; a.click();
+      URL.revokeObjectURL(url); showToast('JSON 백업을 저장했습니다.');
+    }
+    function importJSON(e) {
+      const file = e.target.files[0]; if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const parsed = JSON.parse(r.result);
+          if (parsed && Array.isArray(parsed.pages)) { state = parsed; curIdx = 0; saveState(); renderAll(); showToast('백업을 불러왔습니다.'); }
+        } catch (err) { showToast('올바른 JSON 파일이 아닙니다.'); }
+      };
+      r.readAsText(file);
+    }
+    function resetAllData() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = { pages: JSON.parse(JSON.stringify(DEFAULT_PAGES)), bookSize: 'size-a5', style: { structure: 70, warmth: 65, pacing: 30, realism: 60 } };
+      curIdx = 0; renderAll(); showToast('초기 상태로 복원했습니다.');
+    }
+
+    /* 전 페이지 PDF 인쇄 */
+    function printAllPages() {
+      const area = document.getElementById('printExportArea');
+      area.innerHTML = state.pages.map((p, i) => {
+        if (p.isCover) {
+          return `<div class="print-page-unit" style="display:flex;flex-direction:column;font-family:'Nanum Myeongjo',serif;">
+            <div style="background:${p.accentColor || '#C25E1A'};height:40%;padding:40px 36px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;">
+              <h1 style="font-size:24px;font-weight:800;font-family:'Noto Sans KR',sans-serif;white-space:pre-line;margin:0;">${esc(p.coverLead)}</h1>
+              <p style="font-size:11.5px;line-height:1.7;font-family:'Noto Sans KR',sans-serif;margin:0;">${esc(p.coverDesc)}</p>
+            </div>
+            <div style="flex:1;padding:40px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;">
+              <div style="font-size:28px;font-weight:800;white-space:pre-line;margin-bottom:14px;">${esc(p.title)}</div>
+              <div style="font-size:12px;color:#5C6B73;font-family:'Noto Sans KR',sans-serif;">${esc(p.author)}</div>
+            </div>
+          </div>`;
+        }
+        const vHTML = p.visualMode === 'sketch' && p.sketchDataUrl
+          ? `<img src="${p.sketchDataUrl}" style="max-height:130px;object-fit:contain;" />`
+          : p.visualMode === 'image' && p.imageDataUrl
+          ? `<img src="${p.imageDataUrl}" style="max-height:130px;object-fit:contain;" />`
+          : p.visualMode !== 'empty' ? buildSVG(p.diagramType || 'step3', p.diagramData) : '';
+        return `<div class="print-page-unit" style="padding:36px 32px 24px;display:flex;flex-direction:column;justify-content:space-between;font-family:'${p.font === 'sans' ? 'Noto Sans KR' : 'Nanum Myeongjo'}',serif;">
+          <div>
+            <div style="font-size:9.5px;font-family:'JetBrains Mono',monospace;color:#C25E1A;font-weight:600;margin-bottom:8px;">&lt;${esc(p.category)}&gt;</div>
+            <h2 style="font-size:18px;font-weight:800;line-height:1.4;margin:0 0 12px;white-space:pre-line;">${esc(p.title)}</h2>
+            <div style="width:100%;height:1px;background:#1E1C1A;margin-bottom:14px;"></div>
+            <p style="font-size:11px;line-height:1.95;text-align:justify;white-space:pre-line;margin:0 0 12px;">${esc(p.body)}</p>
+          </div>
+          <div>
+            ${vHTML ? `<div style="border-top:1px solid #DDD7CC;padding-top:10px;margin-bottom:8px;text-align:center;">${vHTML}<div style="font-size:8.5px;font-family:'JetBrains Mono',monospace;color:#5C6B73;margin-top:4px;">${esc(p.caption)}</div></div>` : ''}
+            <div style="border-top:1px solid #1E1C1A;padding-top:8px;display:flex;justify-content:flex-end;font-size:8.5px;font-family:'JetBrains Mono',monospace;color:#5C6B73;">
+              <span style="color:#1E1C1A;font-weight:700;">PAGE ${String(i).padStart(2, '0')}</span>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+      window.print();
+    }
+
+    function renderAll() {
+      renderTOC();
+      renderSheet();
+      syncEditor();
+    }
+    window.addEventListener('DOMContentLoaded', renderAll);
+  </script>
+</body>
+</html>
